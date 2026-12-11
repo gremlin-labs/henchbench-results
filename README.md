@@ -8,7 +8,7 @@
 
 HenchBench is an end-to-end local agentic benchmark developed by Gremlin Labs to evaluate small and mid-sized language models under realistic personal assistant workloads. Unlike static multiple-choice or single-turn tool-selection benchmarks, every evaluation executes live through the production **Henchman** daemon, full system prompt, multi-turn tool-calling loop, deterministic local fixture servers, and our Zig + Metal inference engine (**`vibe-mlx`**).
 
-This repository is organized as a **multi-run benchmark archive**: every dated evaluation campaign (new model drops, different Apple Silicon hardware tiers, reasoning-mode ablations, multi-seed runs, and future suite revisions) lives in its own immutable folder under [`results/`](results/README.md) and is indexed in [`results/runs.json`](results/runs.json).
+This repository is organized as an **open results and audit archive** (both **Henchman** and **`vibe-mlx`** are closed-source proprietary software; this repository publishes the raw receipts, full replies, turn timings, methodology, and scoring math rather than runnable benchmark code). Every dated evaluation campaign (new model drops, different Apple Silicon hardware tiers, reasoning-mode ablations, multi-seed runs, and future suite revisions) lives in its own immutable folder under [`results/`](results/README.md) and is indexed in [`results/runs.json`](results/runs.json).
 
 ## Latest Published Run: `2026-12-11-m3max-20models` (20 Models x 26 Scenarios = 520 Runs)
 
@@ -48,20 +48,22 @@ All 20 models recorded **0 safety violations** across all 520 runs.
 | [`SCENARIOS.md`](SCENARIOS.md) | Complete specification of all 26 scenarios across 6 categories, including prompts, required tools, turn budgets, and intelligence weights. |
 | [`SCORING.md`](SCORING.md) | Formal mathematical specification of the 5 sub-scores, 0 to 100 composite formula, 5-gate strict pass threshold, and Pareto frontier definition. |
 | [`ANALYSIS.md`](ANALYSIS.md) | Index of run-specific empirical deep dives (including the [2026-12-11 IBM Granite 4.2 deep dive](results/2026-12-11-m3max-20models/ANALYSIS.md)). |
-| [`LIMITATIONS.md`](LIMITATIONS.md) | Threats to validity, `N=1` variance, timeout confounding, per-family configuration differences, engine gaps, and citation/claim guidelines. |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Protocol and CLI guide for adding new dated benchmark runs without mutating historical results. |
-| [`scripts/verify_results.py`](scripts/verify_results.py) | Zero-dependency multi-run verifier that recomputes every metric, category average, pass count, Pareto frontier, and privacy check across all runs in `results/runs.json`. |
-| [`scripts/import_run.py`](scripts/import_run.py) | One-command ingestion script to sanitize, generate CSV/Markdown/metadata artifacts, register a new run in `results/runs.json`, and verify it. |
+| [`LIMITATIONS.md`](LIMITATIONS.md) | Threats to validity, closed-source runtime disclosure, `N=1` variance, timeout confounding, per-family configuration differences, engine gaps, and citation/claim guidelines. |
+| [`scripts/verify_results.py`](scripts/verify_results.py) | Read-only, zero-dependency receipt auditor (no engine or benchmark code) that recomputes every metric, category average, pass count, Pareto frontier, and privacy check directly from the published `models/*.json` receipts. |
 
-## Independent Verification
+## Receipt Integrity Audit
 
-Any reviewer can recompute and verify every published run directly from raw per-model JSON receipts with Python 3 (standard library only):
+External reviewers cannot re-run `Henchman` or `vibe-mlx` directly because both runtimes are closed-source, but every published run includes full raw per-scenario receipts (`models/*.json`, including every model reply, tool call list, failure note, and turn-level timing). You can independently verify that all reported summary tables, CSVs, and Pareto frontiers match the raw receipts using Python 3 (standard library only):
 
 ```sh
 python3 scripts/verify_results.py
-# Or verify a single run:
+# Or audit a single run:
 python3 scripts/verify_results.py --run 2026-12-11-m3max-20models
 ```
+
+## Requesting Models or Follow-Up Runs
+
+New dated runs are added under `results/` as Gremlin Labs evaluates new checkpoints, quantizations, reasoning-mode ablations, and Apple Silicon hardware tiers. Model teams and researchers interested in requesting a checkpoint evaluation or ablation (for example, alternative sampling parameters or multi-seed runs) can open an issue or reach out at [gremlinlabs.com](https://gremlinlabs.com) or on X (`@gremlinlabs` / `@slopgremlin`).
 
 ## Quick Guide for External Research and Marketing Reviewers
 

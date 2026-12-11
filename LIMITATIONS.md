@@ -6,6 +6,9 @@ This document enumerates known methodological limitations and confounding factor
 
 ## 1. Threats to Validity
 
+### 1.0 Closed-Source Inference Engine and Runner
+Both **`Henchman`** (daemon, tool schemas, fixture server, and evaluator) and **`vibe-mlx`** (Zig + Metal inference engine) are closed-source proprietary software. External reviewers can audit every published raw scenario receipt, full reply text, tool trace, turn timing, and aggregate calculation via `scripts/verify_results.py`, but cannot independently re-execute the benchmark binaries outside Gremlin Labs.
+
 ### 1.1 Single-Run Variance (`N = 1`)
 Each model executed **one run per scenario** (`runs_per_scenario = 1`) using stochastic sampling (`temperature > 0` for all 20 models, matching production Henchman defaults). No confidence intervals or multi-seed standard deviations are reported in this v1 release. Individual scenario outcomes near a pass/fail threshold (particularly single recoverable tool retries that drop `Tool Calling` from `100.0` to `66.7`) may shift by 1 to 2 scenarios across repeated runs.
 

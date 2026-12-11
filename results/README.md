@@ -26,4 +26,4 @@ results/<run-id>/
     └── <model_id>.json     # Sanitized raw per-scenario receipts
 ```
 
-To add a new run, see [`../CONTRIBUTING.md`](../CONTRIBUTING.md) and [`../scripts/import_run.py`](../scripts/import_run.py).
+New dated benchmark runs are published by Gremlin Labs as new models, engine builds, or hardware tiers are evaluated. Every published run can be audited locally against its raw receipts with `python3 scripts/verify_results.py`.

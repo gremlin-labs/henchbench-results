@@ -1,6 +1,8 @@
 # HenchBench Methodology
 
-This document specifies the hardware environment, inference runtime, model checkpoint provenance, sampling and reasoning configurations, execution protocol, and fixture isolation used in the `2026-12-11-m3max-20models` HenchBench evaluation.
+This document specifies the hardware environment, closed-source inference runtime, model checkpoint provenance, sampling and reasoning configurations, execution protocol, and fixture isolation used in HenchBench evaluations (currently anchored by the `2026-12-11-m3max-20models` run).
+
+**Closed-source runtime disclosure:** Both **Henchman** (the macOS personal assistant daemon and qualification runner) and **`vibe-mlx`** (the Zig + Metal inference engine) are closed-source proprietary software developed by Gremlin Labs. This repository publishes the full methodology, scoring formulas, deterministic fixture specifications, checkpoint provenance, and raw per-scenario receipts (including every model reply and turn timing) for independent audit, not runnable engine or benchmark source code.
 
 ---
 
@@ -92,9 +94,9 @@ To guarantee reproducibility and prevent live-internet drift or data leakage, al
 
 ---
 
-## 6. Reproducibility Checklist
+## 6. Auditability Checklist
 
 - Number of runs per scenario: **`1`** (see [`LIMITATIONS.md`](LIMITATIONS.md) for variance discussion).
 - Exact model config hashes: recorded in `model-provenance.csv` and each `models/<model_id>.json` (`model_config_sha256`).
 - Raw outputs preserved: every per-model JSON file retains per-scenario `scores`, `notes`, `tools`, `tool_failures`, `turns`, `elapsed_ms`, `run_status`, and `full_reply`.
-- Independent math audit: run `python3 scripts/verify_results.py` to verify all summary tables from raw scenario entries.
+- Independent receipt-math audit: run `python3 scripts/verify_results.py` to verify all summary tables, CSVs, and Pareto frontiers against the raw scenario entries (read-only audit; does not invoke `vibe-mlx` or `Henchman`).
