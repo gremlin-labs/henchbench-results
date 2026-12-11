@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you reference these benchmark results or methodology, please cite this dataset as below."
-title: "HenchBench Results: Empirical Evaluation of 20 Local Language Models on Multi-Turn Agentic Personal Assistant Workloads"
+title: "HenchBench Results: Longitudinal Benchmark Archive for Local Language Models on Agentic Personal Assistant Workloads"
 type: dataset
 version: "2026.12.11"
 date-released: "2026-12-11"
@@ -18,7 +18,7 @@ keywords:
   - quantization
   - small-language-models
 abstract: >-
-  Auditable benchmark receipts, methodology, scoring equations, and empirical
-  analysis from evaluating 20 local quantized language models across 26
-  deterministic multi-turn agentic assistant scenarios (520 total runs) on an
-  Apple M3 Max (128 GB) via Henchman and the vibe-mlx inference engine.
+  Open longitudinal archive of auditable benchmark receipts, methodology,
+  scoring equations, verification scripts, and empirical analyses evaluating
+  local quantized language models on deterministic multi-turn agentic personal
+  assistant workloads via Henchman and the vibe-mlx inference engine.

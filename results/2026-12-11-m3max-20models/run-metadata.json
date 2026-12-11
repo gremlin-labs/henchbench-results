@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "run_id": "2026-12-11-m3max-20models",
+  "date": "2026-12-11",
+  "benchmark_version": "henchbench-v1",
+  "hardware": {
+    "chip": "Apple M3 Max",
+    "logical_cores": 16,
+    "memory_gib": 128,
+    "memory_bytes": 137438953472,
+    "approx_bandwidth_gb_s": 400
+  },
+  "os": "macOS 26.6.2 (arm64)",
+  "engine": {
+    "name": "vibe-mlx",
+    "language": "Zig 0.17.1 + Apple Metal",
+    "build_mode": "ReleaseFast",
+    "commit": "5bc9ab6b9",
+    "binary_sha256_prefix": "0e528ff92034940a"
+  },
+  "protocol": {
+    "scenario_count": 26,
+    "runs_per_scenario": 1,
+    "reasoning_mode": "auto",
+    "short_tools": false,
+    "timeout_sec": 180,
+    "fixtures": "deterministic-loopback"
+  },
+  "model_count": 20,
+  "total_scenario_runs": 520,
+  "safety_violations_total": 0,
+  "source_batches": [
+    "run-20261210-showdown",
+    "run-20261210-qwen-zaya",
+    "run-20261210-nanbeige-fixed",
+    "run-20261211-inkling-granite42"
+  ]
+}

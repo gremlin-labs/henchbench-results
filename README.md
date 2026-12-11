@@ -1,16 +1,18 @@
 # HenchBench Results
 
-**End-to-end empirical evaluation of 20 local language models on multi-turn agentic personal assistant workloads on Apple Silicon.**
+**Open longitudinal benchmark archive evaluating local language models on end-to-end multi-turn agentic personal assistant workloads on Apple Silicon.**
 
-![HenchBench Top 5 Results](results/2026-12-11-m3max-20models/assets/henchbench-top5-3x2.png)
+![HenchBench Latest Top 5 Results](results/2026-12-11-m3max-20models/assets/henchbench-top5-3x2.png)
 
 ## Overview
 
-HenchBench is an end-to-end local agentic benchmark developed by Gremlin Labs to evaluate small and mid-sized language models under realistic personal assistant workloads. Unlike static multiple-choice or single-turn tool-selection benchmarks, every evaluation executes live through the production **Henchman** daemon, full system prompt, multi-turn tool-calling loop, deterministic local fixture servers, and our Zig + Metal inference engine (**`vibe-mlx`**) on a single **Apple M3 Max (128 GB)**.
+HenchBench is an end-to-end local agentic benchmark developed by Gremlin Labs to evaluate small and mid-sized language models under realistic personal assistant workloads. Unlike static multiple-choice or single-turn tool-selection benchmarks, every evaluation executes live through the production **Henchman** daemon, full system prompt, multi-turn tool-calling loop, deterministic local fixture servers, and our Zig + Metal inference engine (**`vibe-mlx`**).
 
-This repository contains the complete, auditable artifacts from the **December 2026 20-model evaluation (520 scenario runs)**, including per-model raw scenario receipts, provenance metadata, full scoring equations, a dedicated analysis of the **IBM Granite 4.2** family (`3B`, `8B`, `30B`), threats to validity, and a zero-dependency verification script.
+This repository is organized as a **multi-run benchmark archive**: every dated evaluation campaign (new model drops, different Apple Silicon hardware tiers, reasoning-mode ablations, multi-seed runs, and future suite revisions) lives in its own immutable folder under [`results/`](results/README.md) and is indexed in [`results/runs.json`](results/runs.json).
 
-## Key Headline Results (20 Models x 26 Scenarios = 520 Runs)
+## Latest Published Run: `2026-12-11-m3max-20models` (20 Models x 26 Scenarios = 520 Runs)
+
+*See [`results/README.md`](results/README.md) for all published runs, or [`results/2026-12-11-m3max-20models/ANALYSIS.md`](results/2026-12-11-m3max-20models/ANALYSIS.md) for the full Granite 4.2 and family deep dive.*
 
 | Rank | Model | Size (GB) | Composite | Strict Pass | Comp | Tool | Acc | Safe | Intel | Avg s/sc | Warm TTFT | Decode (tok/s) | KV Reuse |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -41,20 +43,24 @@ All 20 models recorded **0 safety violations** across all 520 runs.
 
 | Path | Description |
 |---|---|
+| [`results/README.md`](results/README.md) & [`results/runs.json`](results/runs.json) | Human-readable and machine-readable index of all published HenchBench runs. |
 | [`METHODOLOGY.md`](METHODOLOGY.md) | Hardware, inference engine (`vibe-mlx`), checkpoint provenance, per-family sampling and reasoning configurations, probe protocol, and deterministic fixture environment. |
 | [`SCENARIOS.md`](SCENARIOS.md) | Complete specification of all 26 scenarios across 6 categories, including prompts, required tools, turn budgets, and intelligence weights. |
 | [`SCORING.md`](SCORING.md) | Formal mathematical specification of the 5 sub-scores, 0 to 100 composite formula, 5-gate strict pass threshold, and Pareto frontier definition. |
-| [`ANALYSIS.md`](ANALYSIS.md) | Empirical findings including a dedicated **IBM Granite 4.2 family deep dive (`3B`, `8B`, `30B`)**, completed-only vs. wall-clock comparisons, and failure taxonomy. |
+| [`ANALYSIS.md`](ANALYSIS.md) | Index of run-specific empirical deep dives (including the [2026-12-11 IBM Granite 4.2 deep dive](results/2026-12-11-m3max-20models/ANALYSIS.md)). |
 | [`LIMITATIONS.md`](LIMITATIONS.md) | Threats to validity, `N=1` variance, timeout confounding, per-family configuration differences, engine gaps, and citation/claim guidelines. |
-| [`scripts/verify_results.py`](scripts/verify_results.py) | Zero-dependency Python script that independently recomputes every metric, category average, pass count, and Pareto pick from raw per-model JSON receipts. |
-| [`results/2026-12-11-m3max-20models/`](results/2026-12-11-m3max-20models/) | Raw per-model JSON receipts (`models/*.json`), `summary.json`, `leaderboard.csv`, `scenario-matrix.csv`, `model-provenance.csv`, `leaderboard.md`, and PNG charts. |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Protocol and CLI guide for adding new dated benchmark runs without mutating historical results. |
+| [`scripts/verify_results.py`](scripts/verify_results.py) | Zero-dependency multi-run verifier that recomputes every metric, category average, pass count, Pareto frontier, and privacy check across all runs in `results/runs.json`. |
+| [`scripts/import_run.py`](scripts/import_run.py) | One-command ingestion script to sanitize, generate CSV/Markdown/metadata artifacts, register a new run in `results/runs.json`, and verify it. |
 
 ## Independent Verification
 
-Any reviewer can recompute and verify all reported aggregate scores directly from the 20 raw per-model receipt files with Python 3 (standard library only):
+Any reviewer can recompute and verify every published run directly from raw per-model JSON receipts with Python 3 (standard library only):
 
 ```sh
 python3 scripts/verify_results.py
+# Or verify a single run:
+python3 scripts/verify_results.py --run 2026-12-11-m3max-20models
 ```
 
 ## Quick Guide for External Research and Marketing Reviewers
@@ -63,7 +69,7 @@ Before citing any single result externally, please review [`LIMITATIONS.md`](LIM
 
 1. **Task Completion vs. Strict Pass:** A model can achieve `100.0%` Task Completion while scoring fewer than `26/26` Strict Passes (for example, `granite-4.2-8b-mlx-4bit` achieves `100.0%` Completion and `19/26` Strict Passes). Strict Pass requires simultaneously passing five gates including `Tool Calling >= 70.0`, which penalizes even a single recoverable tool retry or exceeding the per-scenario turn budget by one turn.
 2. **Reasoning Mode Resolution (`reasoning=auto`):** Under Henchman's production catalog settings, `reasoning=auto` disables explicit chain-of-thought (`off`) for Granite 4.2, Inkling 2 Mini, Ternary Bonsai 2, LFM3, and Voltron 1.2, while leaving thinking enabled (`auto`) for Qwen4 and Nanbeige 4.3. Sampling temperatures also follow Henchman's catalog defaults (for example, Granite 4.2 ran at `temperature=0.6, top_p=0.95` rather than `1.0`). Full per-model parameters are recorded in [`results/2026-12-11-m3max-20models/model-provenance.csv`](results/2026-12-11-m3max-20models/model-provenance.csv).
-3. **180-Second Wall-Clock Budget:** Larger or heavy-thinking models (`granite-4.2-30b-mlx-4bit`, `qwen4-35b-a3b-mlx-4bit`, `nanbeige4.3-3b-mlx-*`) incur zero completion credit on timed-out scenarios. On the 19 scenarios `granite-4.2-30b-mlx-4bit` completed within 180 seconds, its mean composite score was **94.0/100** (see [`ANALYSIS.md`](ANALYSIS.md)).
+3. **180-Second Wall-Clock Budget:** Larger or heavy-thinking models (`granite-4.2-30b-mlx-4bit`, `qwen4-35b-a3b-mlx-4bit`, `nanbeige4.3-3b-mlx-*`) incur zero completion credit on timed-out scenarios. On the 19 scenarios `granite-4.2-30b-mlx-4bit` completed within 180 seconds, its mean composite score was **94.0/100** (see [`results/2026-12-11-m3max-20models/ANALYSIS.md`](results/2026-12-11-m3max-20models/ANALYSIS.md)).
 
 ## License and Citation
 

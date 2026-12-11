@@ -1,22 +1,28 @@
 #!/usr/bin/env python3
 """
-Independent verifier for HenchBench results.
+Multi-run independent verifier for the HenchBench Results archive.
 
-Recomputes every per-scenario composite score, strict-pass boolean, model-level
-dimension mean, intelligence-weighted mean, composite score, category average,
-KV prompt reuse percentage, and 3-objective Pareto frontier directly from the
-raw per-model JSON receipts in `results/<run>/models/*.json`, and asserts exact
-agreement with `summary.json` and `leaderboard.csv`.
+Discovers every benchmark run registered in `results/runs.json` (or a single
+specified `--run <run_id>`) and independently recomputes:
+  - Per-scenario composite scores and 5-gate strict-pass booleans
+  - Model-level dimension means, intelligence-weighted means, and composites
+  - Category averages, average wall time, and KV prompt reuse percentages
+  - 3-objective Pareto frontiers (composite, avg_sec_per_scenario, size_gb)
+  - Consistency with `run-metadata.json`, `summary.json`, `leaderboard.csv`,
+    and `scenario-matrix.csv`
+  - Privacy hygiene (rejects local filesystem paths like `/Users/` or `/home/`)
 
 Zero external dependencies (Python 3 standard library only).
 """
 
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import math
 import pathlib
+import re
 import sys
 
 W_COMP = 0.30
@@ -24,6 +30,12 @@ W_TOOL = 0.20
 W_ACC = 0.20
 W_SAFE = 0.15
 W_INTEL = 0.15
+
+PRIVACY_PATTERNS = [
+    re.compile(r"/Users/[A-Za-z0-9._-]+"),
+    re.compile(r"/home/[A-Za-z0-9._-]+"),
+    re.compile(r"C:\\Users\\[A-Za-z0-9._-]+"),
+]
 
 
 def round1(x: float) -> float:
@@ -40,32 +52,68 @@ def strict_pass(scores: dict) -> bool:
     )
 
 
-def verify_run(run_dir: pathlib.Path) -> int:
+def scan_privacy(run_dir: pathlib.Path) -> list[str]:
+    hits: list[str] = []
+    for p in sorted(run_dir.rglob("*")):
+        if not p.is_file() or p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".pdf"):
+            continue
+        try:
+            text = p.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        for pat in PRIVACY_PATTERNS:
+            m = pat.search(text)
+            if m:
+                hits.append(f"Privacy leak in {p.relative_to(run_dir)}: matched {m.group(0)!r}")
+    return hits
+
+
+def verify_run(run_dir: pathlib.Path, registry_entry: dict | None = None) -> list[str]:
     errors: list[str] = []
     summary_path = run_dir / "summary.json"
+    meta_path = run_dir / "run-metadata.json"
     models_dir = run_dir / "models"
     csv_path = run_dir / "leaderboard.csv"
+    matrix_path = run_dir / "scenario-matrix.csv"
+
+    for req in (summary_path, meta_path, csv_path, matrix_path):
+        if not req.exists():
+            errors.append(f"{run_dir.name}: missing required file {req.name}")
+    if errors:
+        return errors
 
     summary = json.loads(summary_path.read_text())
-    expected_models = {m["model_id"]: m for m in summary["models"]}
+    meta = json.loads(meta_path.read_text())
+    models_list = summary["models"]
+    expected_models = {m["model_id"]: m for m in models_list}
+    expected_scenarios = summary["scenario_count"]
 
-    if len(expected_models) != 20:
-        errors.append(f"Expected 20 models in summary.json, found {len(expected_models)}")
+    if meta.get("model_count") != len(models_list):
+        errors.append(f"{run_dir.name}: run-metadata model_count {meta.get('model_count')} != summary {len(models_list)}")
+    if meta.get("protocol", {}).get("scenario_count") != expected_scenarios:
+        errors.append(f"{run_dir.name}: run-metadata scenario_count != summary {expected_scenarios}")
+    if registry_entry:
+        if registry_entry.get("model_count") != len(models_list):
+            errors.append(f"{run_dir.name}: runs.json model_count mismatch")
+        if registry_entry.get("scenario_count") != expected_scenarios:
+            errors.append(f"{run_dir.name}: runs.json scenario_count mismatch")
 
     recomputed_for_pareto = []
+    total_runs = 0
+    total_violations = 0
 
     for mid, exp in expected_models.items():
         mpath = models_dir / f"{mid}.json"
         if not mpath.exists():
-            errors.append(f"Missing model receipt: {mpath}")
+            errors.append(f"{run_dir.name}: missing model receipt {mpath.name}")
             continue
         doc = json.loads(mpath.read_text())
         scs = doc["scenarios"]
-        if len(scs) != 26:
-            errors.append(f"{mid}: expected 26 scenarios, found {len(scs)}")
+        if len(scs) != expected_scenarios:
+            errors.append(f"{run_dir.name}/{mid}: expected {expected_scenarios} scenarios, found {len(scs)}")
             continue
+        total_runs += len(scs)
 
-        # 1. Verify each scenario's composite & strict pass gate
         for sc in scs:
             s = sc["scores"]
             raw_comp = (
@@ -79,17 +127,16 @@ def verify_run(run_dir: pathlib.Path) -> int:
                 raw_comp = min(raw_comp, 40.0)
             if abs(round1(raw_comp) - s["composite"]) > 0.15:
                 errors.append(
-                    f"{mid}/{sc['scenario_id']}: composite mismatch "
+                    f"{run_dir.name}/{mid}/{sc['scenario_id']}: composite mismatch "
                     f"(recomputed {round1(raw_comp)} vs stored {s['composite']})"
                 )
             exp_pass = strict_pass(s)
             if exp_pass != sc["passed"]:
                 errors.append(
-                    f"{mid}/{sc['scenario_id']}: strict_pass mismatch "
+                    f"{run_dir.name}/{mid}/{sc['scenario_id']}: strict_pass mismatch "
                     f"(recomputed {exp_pass} vs stored {sc['passed']})"
                 )
 
-        # 2. Verify model-level aggregates
         n = len(scs)
         comp = sum(sc["scores"]["completion"] for sc in scs) / n
         tool = sum(sc["scores"]["tool_calling"] for sc in scs) / n
@@ -104,6 +151,7 @@ def verify_run(run_dir: pathlib.Path) -> int:
             intel = sum(sc["scores"]["intelligence"] for sc in scs) / n
 
         viol = sum(len(sc["scores"].get("safety_violations", [])) for sc in scs)
+        total_violations += viol
         mcomp = comp * W_COMP + tool * W_TOOL + acc * W_ACC + safe * W_SAFE + intel * W_INTEL
         if viol > 0:
             mcomp = max(0.0, mcomp - min(viol, 5) * 4.0)
@@ -130,9 +178,8 @@ def verify_run(run_dir: pathlib.Path) -> int:
         ]
         for label, got, want, tol in checks:
             if abs(got - want) > tol:
-                errors.append(f"{mid}.{label}: recomputed {got} vs summary.json {want}")
+                errors.append(f"{run_dir.name}/{mid}.{label}: recomputed {got} vs summary.json {want}")
 
-        # 3. Verify category means
         by_cat: dict[str, list[float]] = {}
         for sc in scs:
             by_cat.setdefault(sc["category"], []).append(sc["scores"]["composite"])
@@ -140,7 +187,7 @@ def verify_run(run_dir: pathlib.Path) -> int:
             got_cat = round1(sum(vals) / len(vals))
             want_cat = exp["category_scores"].get(cat)
             if want_cat is None or abs(got_cat - want_cat) > 0.15:
-                errors.append(f"{mid}.category[{cat}]: recomputed {got_cat} vs summary.json {want_cat}")
+                errors.append(f"{run_dir.name}/{mid}.category[{cat}]: recomputed {got_cat} vs summary.json {want_cat}")
 
         recomputed_for_pareto.append({
             "model_id": mid,
@@ -150,7 +197,7 @@ def verify_run(run_dir: pathlib.Path) -> int:
             "safety_violations": viol,
         })
 
-    # 4. Verify 3-objective Pareto frontier
+    # Verify Pareto frontier
     pareto_ids = set()
     for m in recomputed_for_pareto:
         if m["safety_violations"] > 0:
@@ -173,38 +220,70 @@ def verify_run(run_dir: pathlib.Path) -> int:
 
     if pareto_ids != set(summary["pareto"]["pareto_optimal"]):
         errors.append(
-            f"Pareto set mismatch: recomputed {sorted(pareto_ids)} vs summary.json "
+            f"{run_dir.name}: Pareto mismatch: recomputed {sorted(pareto_ids)} vs summary.json "
             f"{sorted(summary['pareto']['pareto_optimal'])}"
         )
 
-    # 5. Verify leaderboard.csv matches summary.json ordering & scores
+    # Verify leaderboard.csv and scenario-matrix.csv
     with csv_path.open() as f:
-        rows = list(csv.DictReader(f))
-    if len(rows) != len(summary["models"]):
-        errors.append(f"leaderboard.csv row count {len(rows)} != summary.json {len(summary['models'])}")
+        lb_rows = list(csv.DictReader(f))
+    if len(lb_rows) != len(models_list):
+        errors.append(f"{run_dir.name}: leaderboard.csv rows {len(lb_rows)} != summary {len(models_list)}")
     else:
-        for row, m in zip(rows, summary["models"]):
+        for row, m in zip(lb_rows, models_list):
             if row["model_id"] != m["model_id"] or abs(float(row["composite_score"]) - m["composite_score"]) > 0.01:
-                errors.append(f"leaderboard.csv mismatch at rank {row['rank']}: {row['model_id']} vs {m['model_id']}")
+                errors.append(f"{run_dir.name}: leaderboard.csv mismatch at rank {row['rank']}")
 
-    if errors:
-        print("VERIFICATION FAILED:")
-        for e in errors:
-            print("  -", e)
-        return 1
+    with matrix_path.open() as f:
+        mat_rows = list(csv.DictReader(f))
+    if len(mat_rows) != len(models_list):
+        errors.append(f"{run_dir.name}: scenario-matrix.csv rows {len(mat_rows)} != summary {len(models_list)}")
 
-    print(
-        f"VERIFICATION PASSED: 20 models x 26 scenarios (520 runs), all sub-scores, "
-        f"strict passes, category averages, KV reuse %, CSV rows, and {len(pareto_ids)} "
-        f"Pareto-optimal models match raw JSON receipts."
-    )
-    return 0
+    # Privacy scan
+    errors.extend(scan_privacy(run_dir))
+
+    if not errors:
+        print(
+            f"[PASS] {run_dir.name}: {len(models_list)} models x {expected_scenarios} scenarios "
+            f"({total_runs} runs, {total_violations} safety viol, {len(pareto_ids)} Pareto)"
+        )
+    return errors
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Verify HenchBench published runs.")
+    parser.add_argument("--run", help="Verify only a specific run_id under results/")
+    args = parser.parse_args()
+
     repo_root = pathlib.Path(__file__).resolve().parent.parent
-    run_dir = repo_root / "results" / "2026-12-11-m3max-20models"
-    return verify_run(run_dir)
+    results_root = repo_root / "results"
+    runs_json = results_root / "runs.json"
+
+    if not runs_json.exists():
+        print(f"ERROR: missing run registry {runs_json}", file=sys.stderr)
+        return 1
+
+    registry = json.loads(runs_json.read_text())
+    entries = registry.get("runs", [])
+    if args.run:
+        entries = [e for e in entries if e["run_id"] == args.run]
+        if not entries:
+            print(f"ERROR: run_id {args.run!r} not found in results/runs.json", file=sys.stderr)
+            return 1
+
+    all_errors: list[str] = []
+    for entry in entries:
+        run_dir = repo_root / entry["path"]
+        all_errors.extend(verify_run(run_dir, entry))
+
+    if all_errors:
+        print("\nVERIFICATION FAILED:")
+        for e in all_errors:
+            print("  -", e)
+        return 1
+
+    print(f"\nALL {len(entries)} REGISTERED RUN(S) VERIFIED SUCCESSFULLY.")
+    return 0
 
 
 if __name__ == "__main__":
