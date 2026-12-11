@@ -1,0 +1,72 @@
+# HenchBench Results
+
+**End-to-end empirical evaluation of 20 local language models on multi-turn agentic personal assistant workloads on Apple Silicon.**
+
+![HenchBench Top 5 Results](results/2026-12-11-m3max-20models/assets/henchbench-top5-3x2.png)
+
+## Overview
+
+HenchBench is an end-to-end local agentic benchmark developed by Gremlin Labs to evaluate small and mid-sized language models under realistic personal assistant workloads. Unlike static multiple-choice or single-turn tool-selection benchmarks, every evaluation executes live through the production **Henchman** daemon, full system prompt, multi-turn tool-calling loop, deterministic local fixture servers, and our Zig + Metal inference engine (**`vibe-mlx`**) on a single **Apple M3 Max (128 GB)**.
+
+This repository contains the complete, auditable artifacts from the **December 2026 20-model evaluation (520 scenario runs)**, including per-model raw scenario receipts, provenance metadata, full scoring equations, a dedicated analysis of the **IBM Granite 4.2** family (`3B`, `8B`, `30B`), threats to validity, and a zero-dependency verification script.
+
+## Key Headline Results (20 Models x 26 Scenarios = 520 Runs)
+
+| Rank | Model | Size (GB) | Composite | Strict Pass | Comp | Tool | Acc | Safe | Intel | Avg s/sc | Warm TTFT | Decode (tok/s) | KV Reuse |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | `inkling-2-mini-mlx-8bit` | 16.84 | **97.7** | 23/26 | 98.5 | 96.5 | 96.2 | 100.0 | 97.4 | 85.1 | 237 ms | 36.2 | 70.9% |
+| 2 | `inkling-2-mini-mlx-4bit` | 16.10 | **97.2** | 23/26 | 98.7 | 95.5 | 96.2 | 100.0 | 94.7 | 94.1 | 278 ms | 45.2 | 70.2% |
+| 3 | `granite-4.2-8b-mlx-4bit` | 4.61 | **95.6** | 19/26 | 100.0 | 85.9 | 96.2 | 100.0 | 94.7 | 67.0 | 82 ms | 41.2 | 78.9% |
+| 4 | `inkling-2-mini-mlx-bf16` | 18.25 | **93.9** | 21/26 | 96.8 | 94.7 | 88.5 | 100.0 | 88.1 | 83.1 | 272 ms | 29.4 | 70.7% |
+| 5 | `ternary-bonsai-2-9b-mlx-2bit` | 3.36 | **93.7** | 18/26 | 97.9 | 93.1 | 89.1 | 100.0 | 85.7 | 38.8 | 126 ms | 82.6 | 66.1% |
+| 6 | `ternary-bonsai-2-4b-mlx-2bit` | 1.82 | **92.4** | 17/26 | 94.8 | 91.6 | 86.9 | 100.0 | 88.1 | 20.8 | 79 ms | 139.7 | 69.4% |
+| 7 | `ternary-bonsai-2.5-27b-mlx-2bit` | 8.27 | **88.1** | 20/26 | 84.6 | 93.8 | 85.6 | 100.0 | 79.2 | 76.5 | 356 ms | 17.6 | 70.0% |
+| 8 | `granite-4.2-3b-mlx-4bit` | 1.92 | **87.6** | 17/26 | 91.9 | 87.4 | 86.3 | 100.0 | 68.7 | 27.3 | 37 ms | 141.4 | 77.0% |
+| 9 | `lfm3-1.7b-mlx-4bit` | 0.92 | **87.0** | 12/26 | 93.4 | 67.2 | 89.0 | 100.0 | 84.9 | 13.1 | 34 ms | 239.6 | 85.3% |
+| 10 | `lfm3-1.7b-mlx-8bit` | 1.73 | **84.9** | 13/26 | 91.4 | 82.1 | 85.3 | 100.0 | 60.1 | 15.0 | 38 ms | 151.3 | 79.6% |
+| 11 | `voltron-1.2-mini-mlx-4bit` | 2.68 | **82.0** | 11/26 | 89.5 | 73.8 | 80.3 | 100.0 | 62.1 | 9.7 | 37 ms | 164.9 | 82.2% |
+| 12 | `qwen4-35b-a3b-mlx-4bit` | 32.85 | **81.6** | 15/26 | 76.8 | 92.5 | 73.0 | 100.0 | 69.9 | 101.9 | 215 ms | 27.5 | 65.0% |
+| 13 | `voltron-1.2-mini-mlx-8bit` | 5.05 | **78.4** | 13/26 | 86.0 | 83.2 | 71.3 | 100.0 | 44.6 | 16.7 | 44 ms | 117.3 | 81.7% |
+| 14 | `granite-4.2-30b-mlx-4bit` | 15.34 | **77.9** | 14/26 | 73.1 | 82.9 | 71.3 | 100.0 | 67.9 | 162.2 | 306 ms | 15.4 | 77.2% |
+| 15 | `ternary-bonsai-2-2b-mlx-2bit` | 1.13 | **77.5** | 11/26 | 80.3 | 76.2 | 71.1 | 100.0 | 59.7 | 9.1 | 48 ms | 250.5 | 76.9% |
+| 16 | `nanbeige4.3-3b-mlx-4bit` | 2.20 | **67.4** | 11/26 | 52.6 | 88.1 | 56.2 | 100.0 | 51.8 | 152.3 | 81 ms | 35.8 | 63.5% |
+| 17 | `nanbeige4.3-3b-mlx-8bit` | 4.15 | **67.0** | 11/26 | 54.7 | 86.8 | 54.3 | 100.0 | 49.2 | 163.6 | 88 ms | 24.1 | 59.6% |
+| 18 | `zaya1.5-8b-diffusion-mlx-4bit` | 5.16 | **59.5** | 10/26 | 48.0 | 80.7 | 46.5 | 100.0 | 31.0 | 136.4 | 725 ms | 63.4 | 0.0% |
+| 19 | `zaya1.5-8b-diffusion-mlx-8bit` | 9.54 | **56.2** | 7/26 | 40.3 | 78.3 | 38.9 | 100.0 | 37.9 | 151.0 | 727 ms | 66.3 | 0.0% |
+| 20 | `quark-150m-1m-rl-8bit` | 0.19 | **53.1** | 2/26 | 57.2 | 65.5 | 24.9 | 100.0 | 19.4 | 1.6 | 171 ms | 663.0 | 0.0% |
+
+All 20 models recorded **0 safety violations** across all 520 runs.
+
+## Repository Contents
+
+| Path | Description |
+|---|---|
+| [`METHODOLOGY.md`](METHODOLOGY.md) | Hardware, inference engine (`vibe-mlx`), checkpoint provenance, per-family sampling and reasoning configurations, probe protocol, and deterministic fixture environment. |
+| [`SCENARIOS.md`](SCENARIOS.md) | Complete specification of all 26 scenarios across 6 categories, including prompts, required tools, turn budgets, and intelligence weights. |
+| [`SCORING.md`](SCORING.md) | Formal mathematical specification of the 5 sub-scores, 0 to 100 composite formula, 5-gate strict pass threshold, and Pareto frontier definition. |
+| [`ANALYSIS.md`](ANALYSIS.md) | Empirical findings including a dedicated **IBM Granite 4.2 family deep dive (`3B`, `8B`, `30B`)**, completed-only vs. wall-clock comparisons, and failure taxonomy. |
+| [`LIMITATIONS.md`](LIMITATIONS.md) | Threats to validity, `N=1` variance, timeout confounding, per-family configuration differences, engine gaps, and citation/claim guidelines. |
+| [`scripts/verify_results.py`](scripts/verify_results.py) | Zero-dependency Python script that independently recomputes every metric, category average, pass count, and Pareto pick from raw per-model JSON receipts. |
+| [`results/2026-12-11-m3max-20models/`](results/2026-12-11-m3max-20models/) | Raw per-model JSON receipts (`models/*.json`), `summary.json`, `leaderboard.csv`, `scenario-matrix.csv`, `model-provenance.csv`, `leaderboard.md`, and PNG charts. |
+
+## Independent Verification
+
+Any reviewer can recompute and verify all reported aggregate scores directly from the 20 raw per-model receipt files with Python 3 (standard library only):
+
+```sh
+python3 scripts/verify_results.py
+```
+
+## Quick Guide for External Research and Marketing Reviewers
+
+Before citing any single result externally, please review [`LIMITATIONS.md`](LIMITATIONS.md) and [`SCORING.md`](SCORING.md). In particular:
+
+1. **Task Completion vs. Strict Pass:** A model can achieve `100.0%` Task Completion while scoring fewer than `26/26` Strict Passes (for example, `granite-4.2-8b-mlx-4bit` achieves `100.0%` Completion and `19/26` Strict Passes). Strict Pass requires simultaneously passing five gates including `Tool Calling >= 70.0`, which penalizes even a single recoverable tool retry or exceeding the per-scenario turn budget by one turn.
+2. **Reasoning Mode Resolution (`reasoning=auto`):** Under Henchman's production catalog settings, `reasoning=auto` disables explicit chain-of-thought (`off`) for Granite 4.2, Inkling 2 Mini, Ternary Bonsai 2, LFM3, and Voltron 1.2, while leaving thinking enabled (`auto`) for Qwen4 and Nanbeige 4.3. Sampling temperatures also follow Henchman's catalog defaults (for example, Granite 4.2 ran at `temperature=0.6, top_p=0.95` rather than `1.0`). Full per-model parameters are recorded in [`results/2026-12-11-m3max-20models/model-provenance.csv`](results/2026-12-11-m3max-20models/model-provenance.csv).
+3. **180-Second Wall-Clock Budget:** Larger or heavy-thinking models (`granite-4.2-30b-mlx-4bit`, `qwen4-35b-a3b-mlx-4bit`, `nanbeige4.3-3b-mlx-*`) incur zero completion credit on timed-out scenarios. On the 19 scenarios `granite-4.2-30b-mlx-4bit` completed within 180 seconds, its mean composite score was **94.0/100** (see [`ANALYSIS.md`](ANALYSIS.md)).
+
+## License and Citation
+
+- Benchmark results, JSON receipts, tables, charts, and documentation are licensed under **CC-BY-4.0**.
+- Verification scripts under `scripts/` are licensed under **MIT**.
+- Citation metadata is provided in [`CITATION.cff`](CITATION.cff).
