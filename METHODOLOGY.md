@@ -2,7 +2,7 @@
 
 This document specifies the hardware environment, closed-source inference runtime, model checkpoint provenance, sampling and reasoning configurations, execution protocol, and fixture isolation used in HenchBench evaluations (currently anchored by the `2026-12-11-m3max-20models` run).
 
-**Closed-source runtime disclosure:** Both **Henchman** (the macOS personal assistant daemon and qualification runner) and **`vibe-mlx`** (the Zig + Metal inference engine) are closed-source proprietary software developed by Gremlin Labs. This repository publishes the full methodology, scoring formulas, deterministic fixture specifications, checkpoint provenance, and raw per-scenario receipts (including every model reply and turn timing) for independent audit, not runnable engine or benchmark source code.
+**Closed-source runtime disclosure:** Both **Henchman** (the macOS personal assistant daemon and qualification runner) and **`vibe-mlx`** (the Zig + Metal inference engine) are closed-source proprietary software developed by gremlinlabs. This repository publishes the full methodology, scoring formulas, deterministic fixture specifications, checkpoint provenance, and raw per-scenario receipts (including every model reply and turn timing) for independent audit, not runnable engine or benchmark source code.
 
 ---
 

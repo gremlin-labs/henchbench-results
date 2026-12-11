@@ -5,7 +5,11 @@ type: dataset
 version: "2026.12.11"
 date-released: "2026-12-11"
 authors:
-  - name: "Gremlin Labs"
+  - given-names: "E.J."
+    family-names: "Coughlin"
+    affiliation: "Chief Gremlin, gremlinlabs"
+    website: "https://gremlinlabs.com"
+  - name: "gremlinlabs"
     website: "https://gremlinlabs.com"
 license: "CC-BY-4.0"
 keywords:

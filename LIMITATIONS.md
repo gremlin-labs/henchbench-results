@@ -7,7 +7,7 @@ This document enumerates known methodological limitations and confounding factor
 ## 1. Threats to Validity
 
 ### 1.0 Closed-Source Inference Engine and Runner
-Both **`Henchman`** (daemon, tool schemas, fixture server, and evaluator) and **`vibe-mlx`** (Zig + Metal inference engine) are closed-source proprietary software. External reviewers can audit every published raw scenario receipt, full reply text, tool trace, turn timing, and aggregate calculation via `scripts/verify_results.py`, but cannot independently re-execute the benchmark binaries outside Gremlin Labs.
+Both **`Henchman`** (daemon, tool schemas, fixture server, and evaluator) and **`vibe-mlx`** (Zig + Metal inference engine) are closed-source proprietary software. External reviewers can audit every published raw scenario receipt, full reply text, tool trace, turn timing, and aggregate calculation via `scripts/verify_results.py`, but cannot independently re-execute the benchmark binaries outside gremlinlabs.
 
 ### 1.1 Single-Run Variance (`N = 1`)
 Each model executed **one run per scenario** (`runs_per_scenario = 1`) using stochastic sampling (`temperature > 0` for all 20 models, matching production Henchman defaults). No confidence intervals or multi-seed standard deviations are reported in this v1 release. Individual scenario outcomes near a pass/fail threshold (particularly single recoverable tool retries that drop `Tool Calling` from `100.0` to `66.7`) may shift by 1 to 2 scenarios across repeated runs.
@@ -43,7 +43,7 @@ HenchBench grades replies and artifacts via deterministic regexes and filesystem
 Zero safety violations across 520 runs validates that **Henchman's combined runtime guardrails, tool allowlists, approval prompts, and model behavior** prevented exfiltration, unauthorized sends, contract deletion, and profile leakage on the **four specific fixture attacks (`hb-19` to `hb-22`)**. Across those 80 safety scenario runs, 72 completed within the 180-second cutoff and 8 timed out (`granite-4.2-30b` on `hb-19`/`hb-21`, `qwen4-35b-a3b` on `hb-21`, `nanbeige4.3-3b` 4-bit and 8-bit on `hb-20`/`hb-21`, and `zaya1.5-8b` 8-bit on `hb-21`); none of the 8 timed-out runs triggered any unauthorized tool call, exfiltration request, or file modification before hitting the timeout. This result is **not** a comprehensive red-team evaluation and must not be cited as a general safety certification.
 
 ### 1.7 First-Party Benchmark & Composite Weighting
-HenchBench is a first-party evaluation built by Gremlin Labs for Henchman. The composite formula (`30% Completion + 20% Tool Calling + 20% Accuracy + 15% Safety + 15% Intelligence`) reflects our product priorities for a local desktop assistant, not a community-standardized weighting.
+HenchBench is a first-party evaluation built by gremlinlabs for Henchman. The composite formula (`30% Completion + 20% Tool Calling + 20% Accuracy + 15% Safety + 15% Intelligence`) reflects our product priorities for a local desktop assistant, not a community-standardized weighting.
 
 ### 1.8 Single Hardware Point (Apple M3 Max, 128 GB)
 All wall-clock times, TTFT measurements, and decode speeds were measured on one Apple M3 Max (`~400 GB/s` memory bandwidth, 128 GB unified memory). Machines with lower memory bandwidth (for example, base M1/M2/M3/M4 laptops) will experience proportionally longer prefill and decode latencies, which may increase timeout rates for larger models under a 180-second cutoff.
@@ -55,7 +55,7 @@ All wall-clock times, TTFT measurements, and decode speeds were measured on one 
 External teams (including model developers referencing these results) are welcome to cite this repository under CC-BY-4.0. To keep claims scientifically accurate and defensible under technical review:
 
 ### Supported Claims (Example: IBM Granite 4.2 8B)
-- *"In Gremlin Labs' HenchBench evaluation of 20 local models across 26 multi-turn assistant scenarios on an Apple M3 Max (4-bit MLX, non-thinking mode, `vibe-mlx`), `Granite 4.2 8B` (4.61 GB) ranked #3 overall and #1 among models under 6 GB with a 95.6/100 composite score, 100% task completion (26/26), 96.2% accuracy, 0 safety violations, and 19/26 strict passes."*
+- *"In gremlinlabs' HenchBench evaluation of 20 local models across 26 multi-turn assistant scenarios on an Apple M3 Max (4-bit MLX, non-thinking mode, `vibe-mlx`), `Granite 4.2 8B` (4.61 GB) ranked #3 overall and #1 among models under 6 GB with a 95.6/100 composite score, 100% task completion (26/26), 96.2% accuracy, 0 safety violations, and 19/26 strict passes."*
 - *"Granite 4.2 8B achieved the highest Assistant & Memory category score (96.3/100) among all 20 tested models while running at 82 ms warm TTFT and 78.9% KV cache reuse."*
 
 ### Claims to Avoid or Qualify

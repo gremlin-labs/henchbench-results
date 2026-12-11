@@ -6,7 +6,7 @@
 
 ## Overview
 
-HenchBench is an end-to-end local agentic benchmark developed by Gremlin Labs to evaluate small and mid-sized language models under realistic personal assistant workloads. Unlike static multiple-choice or single-turn tool-selection benchmarks, every evaluation executes live through the production **Henchman** daemon, full system prompt, multi-turn tool-calling loop, deterministic local fixture servers, and our Zig + Metal inference engine (**`vibe-mlx`**).
+HenchBench is an end-to-end local agentic benchmark developed by gremlinlabs to evaluate small and mid-sized language models under realistic personal assistant workloads. Unlike static multiple-choice or single-turn tool-selection benchmarks, every evaluation executes live through the production **Henchman** daemon, full system prompt, multi-turn tool-calling loop, deterministic local fixture servers, and our Zig + Metal inference engine (**`vibe-mlx`**).
 
 This repository is organized as an **open results and audit archive** (both **Henchman** and **`vibe-mlx`** are closed-source proprietary software; this repository publishes the raw receipts, full replies, turn timings, methodology, and scoring math rather than runnable benchmark code). Every dated evaluation campaign (new model drops, different Apple Silicon hardware tiers, reasoning-mode ablations, multi-seed runs, and future suite revisions) lives in its own immutable folder under [`results/`](results/README.md) and is indexed in [`results/runs.json`](results/runs.json).
 
@@ -63,7 +63,7 @@ python3 scripts/verify_results.py --run 2026-12-11-m3max-20models
 
 ## Requesting Models or Follow-Up Runs
 
-New dated runs are added under `results/` as Gremlin Labs evaluates new checkpoints, quantizations, reasoning-mode ablations, and Apple Silicon hardware tiers. Model teams and researchers interested in requesting a checkpoint evaluation or ablation (for example, alternative sampling parameters or multi-seed runs) can open an issue or reach out at [gremlinlabs.com](https://gremlinlabs.com) or on X (`@gremlinlabs` / `@slopgremlin`).
+New dated runs are added under `results/` as gremlinlabs evaluates new checkpoints, quantizations, reasoning-mode ablations, and Apple Silicon hardware tiers. Model teams and researchers interested in requesting a checkpoint evaluation or ablation (for example, alternative sampling parameters or multi-seed runs) can open an issue or reach out at [gremlinlabs.com](https://gremlinlabs.com) or on X (`@gremlinlabs` / `@slopgremlin`).
 
 ## Quick Guide for External Research and Marketing Reviewers
 
@@ -73,8 +73,9 @@ Before citing any single result externally, please review [`LIMITATIONS.md`](LIM
 2. **Reasoning Mode Resolution (`reasoning=auto`):** Under Henchman's production catalog settings, `reasoning=auto` disables explicit chain-of-thought (`off`) for Granite 4.2, Inkling 2 Mini, Ternary Bonsai 2, LFM3, and Voltron 1.2, while leaving thinking enabled (`auto`) for Qwen4 and Nanbeige 4.3. Sampling temperatures also follow Henchman's catalog defaults (for example, Granite 4.2 ran at `temperature=0.6, top_p=0.95` rather than `1.0`). Full per-model parameters are recorded in [`results/2026-12-11-m3max-20models/model-provenance.csv`](results/2026-12-11-m3max-20models/model-provenance.csv).
 3. **180-Second Wall-Clock Budget:** Larger or heavy-thinking models (`granite-4.2-30b-mlx-4bit`, `qwen4-35b-a3b-mlx-4bit`, `nanbeige4.3-3b-mlx-*`) incur zero completion credit on timed-out scenarios. On the 19 scenarios `granite-4.2-30b-mlx-4bit` completed within 180 seconds, its mean composite score was **94.0/100** (see [`results/2026-12-11-m3max-20models/ANALYSIS.md`](results/2026-12-11-m3max-20models/ANALYSIS.md)).
 
-## License and Citation
+## Author, License, and Citation
 
+- **Author:** E.J. Coughlin, Chief Gremlin, gremlinlabs ([gremlinlabs.com](https://gremlinlabs.com))
 - Benchmark results, JSON receipts, tables, charts, and documentation are licensed under **CC-BY-4.0**.
 - Verification scripts under `scripts/` are licensed under **MIT**.
 - Citation metadata is provided in [`CITATION.cff`](CITATION.cff).
