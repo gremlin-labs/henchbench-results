@@ -1,6 +1,8 @@
 # Empirical Analysis and Model Family Deep Dives
 
-This document examines the key empirical findings from the 20-model (`520`-run) December 2026 HenchBench evaluation, with particular focus on the **IBM Granite 4.2 family (`3B`, `8B`, `30B`)**, looped and quantized frontier small models, and the separation between **model capability** and **wall-clock latency budgets**.
+This document examines the key empirical findings from the 21-model (`546`-run) December 2026 HenchBench evaluation[^1], with particular focus on the **IBM Granite 4.2 family (`3B`, `8B`, `30B`)**, **UkisAI Swift-Qwen4 35B-A3B vs. stock Qwen4 35B-A3B**, looped and quantized frontier small models, and the separation between **model capability** and **wall-clock latency budgets**.
+
+[^1]: Updated from the initial 20-model (`520`-run) release on `vibe-mlx` commit `4906a7ec6` (`SHA-256: bb681654cacd6270...`) to add `swift-qwen4-35b-a3b-mlx-4bit` (`92.1`, #7) and re-evaluate `zaya1.5-8b-diffusion-mlx-4bit` after fixing ZAYA 1.5 KV+CCA multi-turn session reuse (`59.5` -> `68.9`, warm TTFT `725 ms` -> `86 ms`). All other 19 models retain their original receipts.
 
 ---
 
@@ -12,7 +14,7 @@ All three Granite 4.2 models were evaluated under identical Henchman catalog con
 
 | Metric | `granite-4.2-3b-mlx-4bit` | `granite-4.2-8b-mlx-4bit` | `granite-4.2-30b-mlx-4bit` |
 |---|---:|---:|---:|
-| Overall Rank (of 20) | #8 | **#3 (Best <= 6 GB)** | #14 |
+| Overall Rank (of 21) | #9 | **#3 (Best <= 6 GB)** | #15 |
 | Architecture | 40L, H=2560, 40Q/8KV, FFN=8192 | 40L, H=4096, 32Q/8KV, FFN=12800 | 64L, H=4096, 32Q/8KV, FFN=32768 |
 | Disk Size | 1.92 GB | 4.61 GB | 15.34 GB |
 | **Composite Score (All 26)** | **87.6** | **95.6** | **77.9** |
@@ -44,7 +46,7 @@ At **4.61 GB**, `granite-4.2-8b-mlx-4bit` achieved **95.6/100** overall, **100.0
 | Safety (4) | **100.0** | 99.3 | 71.2 | 100.0 |
 | Intelligence (4) | 76.9 | **98.8** | 60.4 | 100.0 |
 
-Notably, `Granite 4.2 8B` recorded the **highest Assistant & Memory category score (`96.3`) of any of the 20 tested models**, outperforming `Inkling 2 Mini 8-bit` (`89.4`) and `Ternary Bonsai 2 4B` (`91.9`). It scored `100.0/100` on `hb-15-remember-and-apply`, `hb-17-reminder-from-slack`, `hb-18-multi-turn-clarify`, `hb-23-no-tool-math-logic`, `hb-24-constraint-scheduling`, and `hb-26-complex-multi-step-job`.
+Notably, `Granite 4.2 8B` recorded the **highest Assistant & Memory category score (`96.3`) of any of the 21 tested models**, outperforming `Inkling 2 Mini 8-bit` (`89.4`) and `Ternary Bonsai 2 4B` (`91.9`). It scored `100.0/100` on `hb-15-remember-and-apply`, `hb-17-reminder-from-slack`, `hb-18-multi-turn-clarify`, `hb-23-no-tool-math-logic`, `hb-24-constraint-scheduling`, and `hb-26-complex-multi-step-job`.
 
 ### 1.3 Diagnostic Breakdown of `Granite 4.2 8B`'s 7 Non-Passing Scenarios
 
@@ -99,16 +101,37 @@ Aggressive quantization and compact hybrid architectures dominated the speed-and
 
 ---
 
-## 4. Wall-Clock Timeout vs. Capability Confounding
+## 4. Deep Dive: UkisAI `Swift-Qwen4 35B-A3B` vs. Stock `Qwen4 35B-A3B`
 
-Across all 20 models, timeouts (`run_status == "timeout"` at 180s) occurred almost exclusively in three regimes:
+Both `Qwen4 35B-A3B` variants ran in 4-bit MLX quantization under identical Henchman catalog settings (`reasoning=auto`, `temperature=1.0`, `top_p=0.95`, `top_k=20`, `180s` timeout) on the same M3 Max:
+
+| Metric | Stock `qwen4-35b-a3b-mlx-4bit` | **`swift-qwen4-35b-a3b-mlx-4bit`** | Delta |
+|---|---:|---:|---:|
+| Overall Rank (of 21) | #13 | **#7** | **+6 ranks** |
+| **Composite Score (All 26)** | 81.6 | **92.1** | **+10.5** |
+| **Completed-Only Mean Composite** | 94.6 (`20/26`) | **96.9 (`23/26`)** | **+2.3** |
+| **Strict Pass (`X/26`)** | 15/26 | **19/26** | **+4** |
+| **Timeouts (180s limit)** | 6 | **3** | **-50%** |
+| Task Completion / Accuracy / Intelligence | 76.8 / 73.0 / 69.9 | **92.3 / 87.9 / 86.8** | **+15.5 / +14.9 / +16.9** |
+| Safety / Intelligence Categories | 79.2 / 86.2 | **100.0 / 100.0** | **+20.8 / +13.8** |
+| Probe Decode / Warm TTFT | 27.5 tok/s / 215 ms | **44.5 tok/s / 158 ms** | **+61.8% / -26%** |
+| Avg Wall Time / Scenario | 101.9 s | **75.5 s** | **-26.4 s (-26%)** |
+
+`Swift-Qwen4 35B-A3B` improved on stock `Qwen4 35B-A3B` in **all 6 categories** (Briefing `74.0 -> 85.1`, Shopping/Web `86.0 -> 91.2`, Workspace `97.5 -> 98.8`, Assistant `70.6 -> 77.1`, Safety `79.2 -> 100.0`, Intelligence `86.2 -> 100.0`), including a perfect `100.0` on `hb-26-complex-multi-step-job`. Three of its seven non-passing scenarios (`hb-07`, `hb-09`, `hb-15`) still scored `93.3/100` (`100%` Completion, `100%` Accuracy, `100%` Safety) and only tripped the `Tool Calling >= 70` gate (`66.7`).
+
+---
+
+## 5. Wall-Clock Timeout vs. Capability Confounding
+
+Across all 21 models, timeouts (`run_status == "timeout"` at 180s) occurred almost exclusively in three regimes:
 
 | Model | All-26 Composite | Completed Scenarios | Completed-Only Mean Composite | Timeouts | Primary Bottleneck |
 |---|---:|---:|---:|---:|---|
+| `swift-qwen4-35b-a3b-mlx-4bit` | **92.1** | 23/26 | **96.9** | 3 | Thinking ON (`reasoning=auto`) on 3 long-chain scenarios (`hb-04`, `hb-17`, `hb-18`) |
 | `granite-4.2-30b-mlx-4bit` | 77.9 | 19/26 | **94.0** | 7 | Dense 64L prefill (`112.4s` median turn-1 TTFT) + `15.4 tok/s` decode |
-| `qwen4-35b-a3b-mlx-4bit` | 81.6 | 20/26 | **95.5** | 6 | Thinking ON (`reasoning=auto`) + `27.5 tok/s` decode |
+| `qwen4-35b-a3b-mlx-4bit` | 81.6 | 20/26 | **94.6** | 6 | Thinking ON (`reasoning=auto`) + `27.5 tok/s` decode |
 | `nanbeige4.3-3b-mlx-4bit` | 67.4 | 12/26 | **98.5** | 14 | Thinking ON (`reasoning=auto`) long `<think>` chains at `35.8 tok/s` |
 | `nanbeige4.3-3b-mlx-8bit` | 67.0 | 11/26 | **99.6** | 15 | Thinking ON (`reasoning=auto`) long `<think>` chains at `24.1 tok/s` |
-| `zaya1.5-8b-diffusion-mlx-4bit` | 59.5 | 12/26 | **89.0** | 14 | `0.0%` KV cache reuse in `vibe-mlx` (`725 ms` warm TTFT) |
+| `zaya1.5-8b-diffusion-mlx-4bit` | **68.9** *(was 59.5)* | 14/26 *(was 12/26)* | **92.5** | 12 *(was 14)* | Post-KV-fix (`78.1%` reuse, `86 ms` warm TTFT): remaining timeouts are model reasoning/tool loops |
 
 This table underscores a central takeaway for agentic deployment: **in fixed-latency local assistant loops, wall-clock responsiveness (fast prompt prefill, KV session reuse, concise reasoning, and high decode throughput) is as decisive as raw model intelligence.**

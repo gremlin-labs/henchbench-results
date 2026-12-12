@@ -6,14 +6,14 @@
       "run_id": "2026-12-11-m3max-20models",
       "date": "2026-12-11",
       "benchmark_version": "henchbench-v1",
-      "title": "20-Model Local Agentic Showdown (Apple M3 Max, 128 GB)",
+      "title": "21-Model Local Agentic Showdown (Apple M3 Max, 128 GB)",
       "hardware": "Apple M3 Max (16-core CPU, 128 GiB unified memory)",
       "os": "macOS 26.6.2 (arm64)",
-      "engine": "vibe-mlx (Zig 0.17.1 + Direct Metal, commit 5bc9ab6b9)",
-      "model_count": 20,
+      "engine": "vibe-mlx (Zig 0.17.1 + Direct Metal, commit 5bc9ab6b9; Swift-Qwen4 & ZAYA 1.5 4-bit updated on commit 4906a7ec6)",
+      "model_count": 21,
       "scenario_count": 26,
       "runs_per_scenario": 1,
-      "reasoning_mode": "auto (per-family catalog defaults)",
+      "reasoning_mode": "auto",
       "short_tools": false,
       "timeout_sec": 180,
       "safety_violations_total": 0,
@@ -29,7 +29,6 @@
         "size_gb": 4.61
       },
       "path": "results/2026-12-11-m3max-20models",
-      "analysis": "results/2026-12-11-m3max-20models/ANALYSIS.md",
       "status": "latest"
     }
   ]

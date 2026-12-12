@@ -8,7 +8,7 @@ This document specifies the hardware environment, closed-source inference runtim
 
 ## 1. Testbed Hardware and Operating System
 
-All 520 scenario runs and all 20 engine probes were executed sequentially on a single dedicated workstation with no concurrent GPU workloads:
+All 546 scenario runs and all 21 engine probes were executed sequentially on a single dedicated workstation with no concurrent GPU workloads:
 
 | Parameter | Specification |
 |---|---|
@@ -29,9 +29,9 @@ All models executed locally via **`vibe-mlx`**, a native Zig (`0.17.1`) and Appl
 | Component | Details |
 |---|---|
 | Engine binary | `vibe-mlx` (`ReleaseFast`, Zig 0.17.1) |
-| Build provenance | Two verified ReleaseFast binaries were used across the four source batches: initial fast-model and Qwen4/ZAYA runs used the pre-Nanbeige-fix binary; Nanbeige 4.3-3B, Inkling 2 Mini, and Granite 4.2 runs used commit `5bc9ab6b9` (`SHA-256: 0e528ff92034940a...`). No code affecting Granite, Inkling, Bonsai, LFM3, or Voltron scoring changed between the two builds (the `5bc9ab6b9` patch fixed Nanbeige `Metaspace(split=false)` BPE merge complexity, Nanbeige/ZAYA/Quark cache ownership, Nanbeige session KV reuse, and DFlash2 prefill absorption). |
+| Build provenance | Verified `vibe-mlx` ReleaseFast binaries were used across the campaign: initial fast-model and Qwen4/ZAYA runs used the pre-Nanbeige-fix build; Nanbeige 4.3-3B, Inkling 2 Mini, and Granite 4.2 runs used commit `5bc9ab6b9` (`SHA-256: 0e528ff92034940a...`); the follow-up update adding `swift-qwen4-35b-a3b-mlx-4bit` and re-evaluating `zaya1.5-8b-diffusion-mlx-4bit` used commit `4906a7ec6` (`SHA-256: bb681654cacd6270...`), which implemented ZAYA 1.5 KV+CCA session reuse and Qwen4 `language_model.model.mtp` + `F16 -> BF16` scale normalization. No code affecting Granite, Inkling, Bonsai, LFM3, or Voltron scoring changed across builds. |
 | KV Cache Precision | Model-native BF16/FP16 KV cache slots with O(1) prefix rollback on resident chat sessions (`session_key`). |
-| Multi-turn KV Reuse | Enabled for all families with implemented `generateSession` paths (`inkling2_loop`, `granite`, `prism_hadamard_qwen35`, `lfm3`, `qwen4_moe`, `nanbeige`). Not yet implemented for `zaya` and `quark` (recorded as `0.0%` prompt reuse in the dataset). |
+| Multi-turn KV Reuse | Enabled for all families with implemented `generateSession` paths (`inkling2_loop`, `granite`, `prism_hadamard_qwen35`, `lfm3`, `qwen4_moe`, `nanbeige`, and `zaya` as of commit `4906a7ec6`). `zaya1.5-8b-diffusion-mlx-8bit` (not re-run) and `quark` remain at `0.0%` prompt reuse in the dataset. |
 
 ### 2.2 Agent Daemon (`henchman-daemon`)
 
@@ -56,12 +56,12 @@ In production, Henchman's catalog (`daemon/src/catalog/catalog.zig`) maps each m
 | **Thinking Machines Inkling 2 Mini** | `8-bit`, `4-bit`, `BF16` | Looped MoE: MoE experts in `nvfp4` (`group_size=16`) across all 3 variants; dense/attention layers in 8-bit/4-bit/BF16 | **`off`** (effort 0; engine may emit brief reasoning frames) | `temp=1.0, top_p=1.0` | `inkling-2-mini-dspark` (auto-attached) | Yes |
 | **Prism Ternary Bonsai 2 / 2.5** | `2B`, `4B`, `9B`, `27B` (2-bit) | 2-bit affine Hadamard ternary (`group_size=128`) | **`off`** | `temp=0.7, top_p=0.8, top_k=20, presence_penalty=1.5` (64-tok window) | Pack MTP if bundled | Yes |
 | **Liquid AI LFM3 & Akahsizrr Voltron 1.2** | `LFM3 1.7B` (`4b/8b`), `Voltron 1.2 Mini` (`4b/8b`) | 4-bit or 8-bit affine, `group_size=64` | **`off`** | `temp=0.1, top_p=1.0, top_k=50, repetition_penalty=1.1` | None | Yes |
-| **Alibaba Qwen4** | `Qwen4 35B-A3B` (4-bit) | Mixed affine (4-bit base + 6-bit/8-bit sensitive layers) | **`auto` (thinking ON)** | `temp=1.0, top_p=0.95, top_k=20` | Built-in MTP / DFlash2 | Yes |
+| **Alibaba Qwen4 / UkisAI Swift-Qwen4** | `Qwen4 35B-A3B` (4-bit), `Swift-Qwen4 35B-A3B` (4-bit) | Mixed affine (4-bit base + 6-bit/8-bit sensitive layers) | **`auto` (thinking ON)** | `temp=1.0, top_p=0.95, top_k=20` | Built-in MTP / DFlash2 | Yes |
 | **Nanbeige 4.3** | `Nanbeige 4.3 3B` (`4b/8b`) | 4-bit or 8-bit affine, `group_size=64` (looped 2x22L = 44 logical layers) | **`auto` (thinking ON)** | `temp=0.6, top_p=0.95, top_k=20` | `nanbeige4.3-3b-dflash2` (auto-attached) | Yes |
-| **Zyphra ZAYA 1.5** | `ZAYA 1.5 8B Diffusion` (`4b/8b`) | 4-bit or 8-bit affine, `group_size=64` | **`auto`** | `temp=0.6, top_p=0.95` | Native diffusion block decode | **No (0%)** |
+| **Zyphra ZAYA 1.5** | `ZAYA 1.5 8B Diffusion` (`4b/8b`) | 4-bit or 8-bit affine, `group_size=64` | **`auto`** | `temp=0.6, top_p=0.95` | Native diffusion block decode | **Yes (4-bit: 78.1% after `4906a7ec6`; 8-bit un-rerun: 0%)** |
 | **Empero Quark** | `Quark 150M 1M-RL` (8-bit) | 8-bit affine, `group_size=64` | **`auto`** | `temp=0.6, top_p=0.95` | None | **No (0%)** |
 
-Exact `config.json` SHA-256 prefixes, layer counts, hidden dimensions, vocabulary sizes, and mixed-precision overrides for all 20 checkpoints are listed in [`results/2026-12-11-m3max-20models/model-provenance.csv`](results/2026-12-11-m3max-20models/model-provenance.csv).
+Exact `config.json` SHA-256 prefixes, layer counts, hidden dimensions, vocabulary sizes, and mixed-precision overrides for all 21 checkpoints are listed in [`results/2026-12-11-m3max-20models/model-provenance.csv`](results/2026-12-11-m3max-20models/model-provenance.csv).
 
 ### Note on IBM Granite 4.2 Sampling Choice
 

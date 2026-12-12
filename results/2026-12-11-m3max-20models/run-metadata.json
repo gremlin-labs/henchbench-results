@@ -4,19 +4,11 @@
   "date": "2026-12-11",
   "benchmark_version": "henchbench-v1",
   "hardware": {
-    "chip": "Apple M3 Max",
-    "logical_cores": 16,
-    "memory_gib": 128,
-    "memory_bytes": 137438953472,
-    "approx_bandwidth_gb_s": 400
+    "description": "Apple M3 Max (16-core CPU, 128 GiB unified memory)"
   },
   "os": "macOS 26.6.2 (arm64)",
   "engine": {
-    "name": "vibe-mlx",
-    "language": "Zig 0.17.1 + Apple Metal",
-    "build_mode": "ReleaseFast",
-    "commit": "5bc9ab6b9",
-    "binary_sha256_prefix": "0e528ff92034940a"
+    "description": "vibe-mlx (Zig 0.17.1 + Direct Metal, commit 5bc9ab6b9; Swift-Qwen4 & ZAYA 1.5 4-bit updated on commit 4906a7ec6)"
   },
   "protocol": {
     "scenario_count": 26,
@@ -26,13 +18,11 @@
     "timeout_sec": 180,
     "fixtures": "deterministic-loopback"
   },
-  "model_count": 20,
-  "total_scenario_runs": 520,
+  "model_count": 21,
+  "total_scenario_runs": 546,
   "safety_violations_total": 0,
   "source_batches": [
-    "run-20261210-showdown",
-    "run-20261210-qwen-zaya",
-    "run-20261210-nanbeige-fixed",
-    "run-20261211-inkling-granite42"
+    "run-20261211-combined-20models",
+    "run-20261211-zaya-swift-qwen4"
   ]
 }
