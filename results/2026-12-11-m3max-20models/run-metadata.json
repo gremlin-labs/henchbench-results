@@ -8,7 +8,7 @@
   },
   "os": "macOS 26.6.2 (arm64)",
   "engine": {
-    "description": "vibe-mlx (Zig 0.17.1 + Direct Metal, commit 5bc9ab6b9; Swift-Qwen4 & ZAYA 1.5 4-bit updated on commit 4906a7ec6)"
+    "description": "vibe-mlx (Zig 0.17.1 + Direct Metal, commit 5bc9ab6b9; Swift-Qwen4 & ZAYA 1.5 4-bit on 4906a7ec6; ThinkingCap-Qwen4 on cb2fde821)"
   },
   "protocol": {
     "scenario_count": 26,
@@ -18,11 +18,12 @@
     "timeout_sec": 180,
     "fixtures": "deterministic-loopback"
   },
-  "model_count": 21,
-  "total_scenario_runs": 546,
+  "model_count": 22,
+  "total_scenario_runs": 572,
   "safety_violations_total": 0,
   "source_batches": [
     "run-20261211-combined-20models",
-    "run-20261211-zaya-swift-qwen4"
+    "run-20261211-zaya-swift-qwen4",
+    "run-20261212-thinkingcap-qwen4"
   ]
 }

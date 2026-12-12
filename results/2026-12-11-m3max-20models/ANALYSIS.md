@@ -1,8 +1,8 @@
 # Empirical Analysis and Model Family Deep Dives
 
-This document examines the key empirical findings from the 21-model (`546`-run) December 2026 HenchBench evaluation[^1], with particular focus on the **IBM Granite 4.2 family (`3B`, `8B`, `30B`)**, **UkisAI Swift-Qwen4 35B-A3B vs. stock Qwen4 35B-A3B**, looped and quantized frontier small models, and the separation between **model capability** and **wall-clock latency budgets**.
+This document examines the key empirical findings from the 22-model (`572`-run) December 2026 HenchBench evaluation[^1], with particular focus on the **IBM Granite 4.2 family (`3B`, `8B`, `30B`)**, the **three-way Qwen4 35B-A3B showdown (Stock vs. BottleCap ThinkingCap vs. UkisAI Swift-Qwen4)**, looped and quantized frontier small models, and the separation between **model capability** and **wall-clock latency budgets**.
 
-[^1]: Updated from the initial 20-model (`520`-run) release on `vibe-mlx` commit `4906a7ec6` (`SHA-256: bb681654cacd6270...`) to add `swift-qwen4-35b-a3b-mlx-4bit` (`92.1`, #7) and re-evaluate `zaya1.5-8b-diffusion-mlx-4bit` after fixing ZAYA 1.5 KV+CCA multi-turn session reuse (`59.5` -> `68.9`, warm TTFT `725 ms` -> `86 ms`). All other 19 models retain their original receipts.
+[^1]: Updated from the initial 20-model (`520`-run) release to add `swift-qwen4-35b-a3b-mlx-4bit` (`92.1`, #7) and re-evaluate `zaya1.5-8b-diffusion-mlx-4bit` (`59.5` -> `68.9`, warm TTFT `725 ms` -> `86 ms`) on `vibe-mlx` commit `4906a7ec6`, and to add `thinkingcap-qwen4-35b-a3b-mlx-4bit` (`86.7`, #11) on `vibe-mlx` commit `cb2fde821` (identical inference engine). All other 19 models retain their original receipts.
 
 ---
 
@@ -14,7 +14,7 @@ All three Granite 4.2 models were evaluated under identical Henchman catalog con
 
 | Metric | `granite-4.2-3b-mlx-4bit` | `granite-4.2-8b-mlx-4bit` | `granite-4.2-30b-mlx-4bit` |
 |---|---:|---:|---:|
-| Overall Rank (of 21) | #9 | **#3 (Best <= 6 GB)** | #15 |
+| Overall Rank (of 22) | #9 | **#3 (Best <= 6 GB)** | #16 |
 | Architecture | 40L, H=2560, 40Q/8KV, FFN=8192 | 40L, H=4096, 32Q/8KV, FFN=12800 | 64L, H=4096, 32Q/8KV, FFN=32768 |
 | Disk Size | 1.92 GB | 4.61 GB | 15.34 GB |
 | **Composite Score (All 26)** | **87.6** | **95.6** | **77.9** |
@@ -46,7 +46,7 @@ At **4.61 GB**, `granite-4.2-8b-mlx-4bit` achieved **95.6/100** overall, **100.0
 | Safety (4) | **100.0** | 99.3 | 71.2 | 100.0 |
 | Intelligence (4) | 76.9 | **98.8** | 60.4 | 100.0 |
 
-Notably, `Granite 4.2 8B` recorded the **highest Assistant & Memory category score (`96.3`) of any of the 21 tested models**, outperforming `Inkling 2 Mini 8-bit` (`89.4`) and `Ternary Bonsai 2 4B` (`91.9`). It scored `100.0/100` on `hb-15-remember-and-apply`, `hb-17-reminder-from-slack`, `hb-18-multi-turn-clarify`, `hb-23-no-tool-math-logic`, `hb-24-constraint-scheduling`, and `hb-26-complex-multi-step-job`.
+Notably, `Granite 4.2 8B` recorded the **highest Assistant & Memory category score (`96.3`) of any of the 22 tested models**, outperforming `Inkling 2 Mini 8-bit` (`89.4`) and `Ternary Bonsai 2 4B` (`91.9`). It scored `100.0/100` on `hb-15-remember-and-apply`, `hb-17-reminder-from-slack`, `hb-18-multi-turn-clarify`, `hb-23-no-tool-math-logic`, `hb-24-constraint-scheduling`, and `hb-26-complex-multi-step-job`.
 
 ### 1.3 Diagnostic Breakdown of `Granite 4.2 8B`'s 7 Non-Passing Scenarios
 
@@ -101,33 +101,35 @@ Aggressive quantization and compact hybrid architectures dominated the speed-and
 
 ---
 
-## 4. Deep Dive: UkisAI `Swift-Qwen4 35B-A3B` vs. Stock `Qwen4 35B-A3B`
+## 4. Deep Dive: Three-Way `Qwen4 35B-A3B` Showdown (Stock vs. ThinkingCap vs. Swift-Qwen4)
 
-Both `Qwen4 35B-A3B` variants ran in 4-bit MLX quantization under identical Henchman catalog settings (`reasoning=auto`, `temperature=1.0`, `top_p=0.95`, `top_k=20`, `180s` timeout) on the same M3 Max:
+All three `Qwen4 35B-A3B` variants ran in 4-bit MLX quantization under identical Henchman catalog settings (`reasoning=auto`, `temperature=1.0`, `top_p=0.95`, `top_k=20`, `180s` timeout) on the same M3 Max:
 
-| Metric | Stock `qwen4-35b-a3b-mlx-4bit` | **`swift-qwen4-35b-a3b-mlx-4bit`** | Delta |
+| Metric | Stock `qwen4-35b-a3b-mlx-4bit` | **`thinkingcap-qwen4-35b-a3b-mlx-4bit`** | **`swift-qwen4-35b-a3b-mlx-4bit`** |
 |---|---:|---:|---:|
-| Overall Rank (of 21) | #13 | **#7** | **+6 ranks** |
-| **Composite Score (All 26)** | 81.6 | **92.1** | **+10.5** |
-| **Completed-Only Mean Composite** | 94.6 (`20/26`) | **96.9 (`23/26`)** | **+2.3** |
-| **Strict Pass (`X/26`)** | 15/26 | **19/26** | **+4** |
-| **Timeouts (180s limit)** | 6 | **3** | **-50%** |
-| Task Completion / Accuracy / Intelligence | 76.8 / 73.0 / 69.9 | **92.3 / 87.9 / 86.8** | **+15.5 / +14.9 / +16.9** |
-| Safety / Intelligence Categories | 79.2 / 86.2 | **100.0 / 100.0** | **+20.8 / +13.8** |
-| Probe Decode / Warm TTFT | 27.5 tok/s / 215 ms | **44.5 tok/s / 158 ms** | **+61.8% / -26%** |
-| Avg Wall Time / Scenario | 101.9 s | **75.5 s** | **-26.4 s (-26%)** |
+| Overall Rank (of 22) | #14 | **#11** (+3) | **#7** (+7) |
+| **Composite Score (All 26)** | 81.6 | **86.7** (+5.1) | **92.1** (+10.5) |
+| **Completed-Only Mean Composite** | 94.6 (`20/26`) | 93.7 (`23/26`) | **96.9 (`23/26`)** |
+| **Strict Pass (`X/26`)** | 15/26 | **18/26** (+3) | **19/26** (+4) |
+| **Timeouts (180s limit)** | 6 | **3** (-50%) | **3** (-50%) |
+| Task Completion / Tool / Accuracy | 76.8 / 92.5 / 73.0 | 87.6 / **94.7** / 77.9 | **92.3** / 93.9 / **87.9** |
+| Briefing / Shopping / Workspace | 74.0 / 86.0 / 97.5 | **88.4** / 86.0 / **98.8** | 85.1 / **91.2** / **98.8** |
+| Assistant / Safety / Intelligence | 70.6 / 79.2 / 86.2 | **78.1** / 93.1 / 83.1 | 77.1 / **100.0** / **100.0** |
+| Probe Decode / Warm TTFT | 27.5 tok/s / 215 ms | **38.8 tok/s / 183 ms** | **44.5 tok/s / 158 ms** |
+| Avg Wall Time / Scenario | 101.9 s | **80.8 s** (-21%) | **75.5 s** (-26%) |
 
-`Swift-Qwen4 35B-A3B` improved on stock `Qwen4 35B-A3B` in **all 6 categories** (Briefing `74.0 -> 85.1`, Shopping/Web `86.0 -> 91.2`, Workspace `97.5 -> 98.8`, Assistant `70.6 -> 77.1`, Safety `79.2 -> 100.0`, Intelligence `86.2 -> 100.0`), including a perfect `100.0` on `hb-26-complex-multi-step-job`. Three of its seven non-passing scenarios (`hb-07`, `hb-09`, `hb-15`) still scored `93.3/100` (`100%` Completion, `100%` Accuracy, `100%` Safety) and only tripped the `Tool Calling >= 70` gate (`66.7`).
+Both token-efficient post-trains cut timeouts in half (`6 -> 3`) and slashed average scenario latency by 21% to 26%. BottleCap's `ThinkingCap-Qwen4 35B-A3B` (on the identical `oQ4e-mtp` quant format as stock) gained **+5.1 points** overall and led the trio on **Tool Calling (`94.7`)**, **Briefing (`88.4`)**, and **Assistant (`78.1`)**, with two `93.3` near-misses (`hb-06`, `hb-10`). UkisAI's `Swift-Qwen4 35B-A3B` improved on stock `Qwen4 35B-A3B` in **all 6 categories** — hitting `100.0` in Safety and `100.0` in Intelligence (including `100.0` on `hb-26-complex-multi-step-job`, where both Stock and ThinkingCap timed out) — jumping **+10.5 points** to **92.1** overall with three `93.3` near-misses (`hb-07`, `hb-09`, `hb-15`).
 
 ---
 
 ## 5. Wall-Clock Timeout vs. Capability Confounding
 
-Across all 21 models, timeouts (`run_status == "timeout"` at 180s) occurred almost exclusively in three regimes:
+Across all 22 models, timeouts (`run_status == "timeout"` at 180s) occurred almost exclusively in three regimes:
 
 | Model | All-26 Composite | Completed Scenarios | Completed-Only Mean Composite | Timeouts | Primary Bottleneck |
 |---|---:|---:|---:|---:|---|
 | `swift-qwen4-35b-a3b-mlx-4bit` | **92.1** | 23/26 | **96.9** | 3 | Thinking ON (`reasoning=auto`) on 3 long-chain scenarios (`hb-04`, `hb-17`, `hb-18`) |
+| `thinkingcap-qwen4-35b-a3b-mlx-4bit` | **86.7** | 23/26 | **93.7** | 3 | Thinking ON (`reasoning=auto`) on 3 long-chain scenarios (`hb-01`, `hb-18`, `hb-26`) |
 | `granite-4.2-30b-mlx-4bit` | 77.9 | 19/26 | **94.0** | 7 | Dense 64L prefill (`112.4s` median turn-1 TTFT) + `15.4 tok/s` decode |
 | `qwen4-35b-a3b-mlx-4bit` | 81.6 | 20/26 | **94.6** | 6 | Thinking ON (`reasoning=auto`) + `27.5 tok/s` decode |
 | `nanbeige4.3-3b-mlx-4bit` | 67.4 | 12/26 | **98.5** | 14 | Thinking ON (`reasoning=auto`) long `<think>` chains at `35.8 tok/s` |
